@@ -16,16 +16,25 @@ import uuid
 import shutil
 import base64
 
+def require_env(name: str) -> str:
+    """Login secrets have no default: refuse to start if one is missing."""
+    value = os.getenv(name, "").strip()
+    if not value:
+        raise RuntimeError(f"Missing required environment variable: {name}")
+    return value
+
 # Configuration
 CONFIG = {
-    "DASH_USER": os.getenv("DASH_USER", "partner_makefood"),
-    "DASH_PASS": os.getenv("DASH_PASS", "MakeFood@2026!"),
-    "SECRET_KEY": os.getenv("SECRET_KEY", "makefood_super_secret_partner_portal_key_2026"),
+    "DASH_USER": require_env("DASH_USER"),
+    "DASH_PASS": require_env("DASH_PASS"),
+    "SECRET_KEY": require_env("SECRET_KEY"),
     "CLIENT_ID": os.getenv("GOOGLE_CLIENT_ID", ""),
     "CLIENT_SECRET": os.getenv("GOOGLE_CLIENT_SECRET", ""),
     "REFRESH_TOKEN": os.getenv("GOOGLE_REFRESH_TOKEN", ""),
     "GITHUB_TOKEN": os.getenv("GITHUB_TOKEN", ""),
     "COOLIFY_TOKEN": os.getenv("COOLIFY_TOKEN", ""),
+    "R2_ACCESS_KEY_ID": os.getenv("R2_ACCESS_KEY_ID", "").strip(),
+    "R2_SECRET_ACCESS_KEY": os.getenv("R2_SECRET_ACCESS_KEY", "").strip(),
     "COOLIFY_URL": os.getenv("COOLIFY_URL", "http://37.60.243.199:8000"),
     "MAKEFOOD_COOLIFY_UUID": "svnx0t7xgbrn9xbxmrmlq3f4",
     "ADSENSE_ACCOUNT": "accounts/pub-9077963246978786",
@@ -278,13 +287,15 @@ async def upload_image(request: Request, image: UploadFile = File(...)):
     
     # 1. Upload to Cloudflare R2 Global CDN
     try:
+        if not (CONFIG["R2_ACCESS_KEY_ID"] and CONFIG["R2_SECRET_ACCESS_KEY"]):
+            raise RuntimeError("R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY not set")
         import boto3
         from botocore.config import Config
         s3 = boto3.client(
             's3',
             endpoint_url='https://b13e9d704d273ebc42675122e41a9726.r2.cloudflarestorage.com',
-            aws_access_key_id='1d26713429e1a23c991f2ac06e242f75',
-            aws_secret_access_key='69d11c7fe169ece537ab0569842d8def7c8a739d9b308da97bacc6a3c0501248',
+            aws_access_key_id=CONFIG["R2_ACCESS_KEY_ID"],
+            aws_secret_access_key=CONFIG["R2_SECRET_ACCESS_KEY"],
             region_name='auto',
             config=Config(signature_version='s3v4', s3={'addressing_style': 'path'})
         )
